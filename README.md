@@ -14,18 +14,30 @@ More about Marva Desktop, and BF Vibe, which drafts BIBFRAME with AI and can be 
 
 ## Download
 
-Get the installer for your computer from the [Releases](https://github.com/jimfhahn/marva-desktop-releases/releases) page:
+Version 1.0.0-rc.1. Click the installer for your computer to download it:
 
-| Computer | File |
+| Computer | Installer |
 |---|---|
-| Mac with Apple silicon (M1 or later) | `.dmg` |
-| Windows (64-bit) | `Setup … .exe` (updates itself) |
-| Windows, deployed by IT for every user | `.msi` (update it with the next MSI) |
-| Linux (64-bit) | `.AppImage` |
+| Mac with Apple silicon (M1 or later) | [Marva-Desktop-1.0.0-rc.1-arm64.dmg](https://github.com/jimfhahn/marva-desktop-releases/releases/download/v1.0.0-rc.1/Marva-Desktop-1.0.0-rc.1-arm64.dmg) |
+| Windows 10 or 11 (64-bit) | [Marva-Desktop-Setup-1.0.0-rc.1.exe](https://github.com/jimfhahn/marva-desktop-releases/releases/download/v1.0.0-rc.1/Marva-Desktop-Setup-1.0.0-rc.1.exe) (updates itself) |
+| Windows, deployed by IT for every user | [Marva-Desktop-1.0.0-rc.1.msi](https://github.com/jimfhahn/marva-desktop-releases/releases/download/v1.0.0-rc.1/Marva-Desktop-1.0.0-rc.1.msi) (update it with the next MSI) |
+| Linux (64-bit) | [Marva-Desktop-1.0.0-rc.1-x86_64.AppImage](https://github.com/jimfhahn/marva-desktop-releases/releases/download/v1.0.0-rc.1/Marva-Desktop-1.0.0-rc.1-x86_64.AppImage) |
+
+The other files on the [release page](https://github.com/jimfhahn/marva-desktop-releases/releases/tag/v1.0.0-rc.1) are for automatic updates and for checking downloads; you don't need them. All releases are on the [Releases](https://github.com/jimfhahn/marva-desktop-releases/releases) page.
 
 The installers are signed (and notarized on macOS). Each release lists their checksums in `SHA256SUMS`. Installed copies update themselves from published releases.
 
 The first time it opens, Marva Desktop shows its terms of use: it is provided as is, without warranty, and you choose **I agree** to continue. **Terms of Use** in the app's menu shows them again.
+
+## Light guidance
+
+**Validate** checks the record against the BIG rules on your computer. Fields that must be filled in are outlined in red and recommended ones in amber, each with a short note; the bar at the bottom counts them and steps from one to the next.
+
+![The form after Validate: a required Instance title and Provision activity outlined in red, a recommended Edition statement in amber, and a bar counting 5 to fix and 9 recommended](images/validate.png)
+
+The **MARC preview** sits beside the form and shows how MARC and BIBFRAME correspond. Click a MARC subfield to find the form field it came from; click a form field to see the MARC it makes.
+
+![The MARC preview beside the form: 245 $a is selected, the preview says it comes from Work › Title information, and that field is highlighted in the form](images/marc-preview.png)
 
 ## Problems and questions
 
@@ -40,26 +52,41 @@ Marva Desktop packages the two halves of the Library of Congress's Marva, the ed
 
 ```mermaid
 flowchart LR
-  subgraph app["Marva Desktop: one Electron app on your computer"]
-    direction LR
+  subgraph computer["Your computer: every part listens only on 127.0.0.1"]
+    direction TB
     window["App window<br/><b>Marva editor</b><br/>(LoC marva-quartz)"]
-    gateway["Local gateway<br/>serves the editor and routes its requests;<br/>checks records against the BIG rules"]
-    backend["<b>Marva backend</b><br/>(LoC marva-backend)<br/>saves records as files;<br/>MARC preview"]
-    alma["Alma middleware<br/>(only when export is on)"]
+    gateway["<b>Local gateway</b><br/>answers only the app window;<br/>checks records against the BIG rules"]
+    backend["<b>Marva backend</b><br/>(LoC marva-backend)<br/>saves records as files; MARC preview"]
+    updater["Updater"]
+    subgraph export["Export to Alma: only when you turn it on"]
+      direction TB
+      key[("Your Alma API key,<br/>encrypted by the<br/>system keychain")]
+      alma["<b>Alma connector</b>"]
+      key -- "given to it privately" --> alma
+    end
     window <--> gateway
     gateway <--> backend
     gateway <--> alma
   end
-  window -. "look-ups" .-> loc["id.loc.gov"]
-  gateway -. "optional" .-> svc["validate.bibframe.app,<br/>ScriptShifter"]
-  alma -. "your API key" .-> ils["Your Alma"]
+  subgraph outside["Outside your computer"]
+    direction TB
+    loc["id.loc.gov"]
+    svc["validate.bibframe.app,<br/>ScriptShifter"]
+    ils["Your Alma"]
+    gh["GitHub releases"]
+  end
+  window -. "look-ups" .-> loc
+  gateway -. "if chosen in Settings" .-> svc
+  alma -. "HTTPS, records you post;<br/>the key goes only to Alma" .-> ils
+  updater -. "new versions" .-> gh
 ```
 
 - **Editor:** LoC's Marva editor, built once and shown in the app's window. It loads from the local gateway, not from loc.gov.
 - **Backend:** LoC's marva-backend, run by the app as a separate process. Records are saved as files in your user folder; LoC's database server isn't needed. The backend's links to LoC's own systems (sign-on, publishing to LoC) are switched off.
 - **Gateway:** a small local web server inside the app. It serves the editor, passes its requests to the backend, and refuses requests that don't come from the app's window.
 - **Validation** runs on your computer by default, using the same BIG rules as validate.bibframe.app. Settings can switch it to the online service.
-- **Alma middleware** runs only if you turn on export to Alma in Settings. Your Alma API key is stored by your operating system's keychain and is sent only to Alma.
+- **Alma connector** runs only if you turn on export to Alma in Settings. Your Alma API key is kept encrypted by your operating system's keychain, given to the connector privately when it starts, and sent only to Alma, over HTTPS. It never appears in the editor, in Settings, or in a log.
+- **Updater** fetches new versions from this repository's releases and checks their signatures before installing them. You can turn updates off in Settings.
 
 Dotted lines are the only connections that leave your computer.
 
